@@ -5,14 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>❄️ GLACIER REALMS · Ice Cube Edition</title>
     <style>
-        /* ... (the entire CSS from before, unchanged) ... */
+        /* Keep all your existing CSS – the full style block from earlier answers */
         @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&display=swap');
-
         * { margin:0; padding:0; box-sizing:border-box; }
-        body {
-            min-height:100vh; font-family:'Fredoka One', cursive, sans-serif; overflow:hidden;
-            background:#030b18; display:flex; align-items:center; justify-content:center; position:relative;
-        }
+        body { min-height:100vh; font-family:'Fredoka One', cursive, sans-serif; overflow:hidden; background:#030b18; display:flex; align-items:center; justify-content:center; position:relative; -webkit-font-smoothing:antialiased; }
         .bg-glacier { position:fixed; inset:0; z-index:0; background: radial-gradient(circle at 30% 20%, rgba(5,41,162,0.25) 0%, transparent 35%), radial-gradient(circle at 70% 60%, rgba(5,41,162,0.2) 0%, transparent 40%), radial-gradient(circle at 50% 80%, rgba(0,100,200,0.15) 0%, transparent 50%), radial-gradient(ellipse at 50% 50%, #0529a2 0%, #02104a 60%, #010520 100%); animation: gentleShift 12s ease-in-out infinite alternate; }
         @keyframes gentleShift { 0%{ opacity:0.95; transform:scale(1); } 100%{ opacity:1; transform:scale(1.04); } }
         #snowCanvas { position:fixed; inset:0; z-index:0; pointer-events:none; }
@@ -98,14 +94,8 @@
         .btn-records { font-family:'Fredoka One',cursive; padding:8px 24px; font-size:0.7rem; font-weight:600; text-transform:uppercase; letter-spacing:2px; border:1.5px solid rgba(100,210,255,0.35); border-radius:30px; cursor:pointer; background:linear-gradient(135deg, rgba(20,70,130,0.3), rgba(10,40,80,0.25)); backdrop-filter:blur(15px); color:rgba(210,240,255,0.7); transition:all 0.3s ease; box-shadow:0 4px 25px rgba(0,0,0,0.25); margin-top:8px; }
         .btn-records:hover { color:#ffffff; border-color:rgba(150,230,255,0.7); box-shadow:0 6px 35px rgba(0,180,255,0.25); }
         .btn-records:active { transform:scale(0.95); }
-        @media (max-width:600px) {
-            .info-item.top-scorer-item .value { max-width:100px; font-size:0.9em; }
-            .info-item.top-scorer-item .emoji-big { font-size:1.2rem; }
-            .lb-panel { padding:18px 14px; }
-        }
-        @media (max-width:400px) {
-            .info-item.top-scorer-item .value { max-width:70px; font-size:0.8em; }
-        }
+        @media (max-width:600px) { .info-item.top-scorer-item .value { max-width:100px; font-size:0.9em; } .info-item.top-scorer-item .emoji-big { font-size:1.2rem; } .lb-panel { padding:18px 14px; } }
+        @media (max-width:400px) { .info-item.top-scorer-item .value { max-width:70px; font-size:0.8em; } }
     </style>
 </head>
 <body>
@@ -319,28 +309,30 @@
                 initGrid(); renderGrid(); updateHUD(); updateTracker(); fetchLeaderboard();
             }
 
-            // ─── Leaderboard Functions (JSONP read + Image ping write) ───
+            // ─── Leaderboard Functions ──────────────────
+            // Write score using image ping
             function addScoreToSheet(name, score) {
                 lbList.innerHTML = '<li class="lb-loading">❄️ Saving your score...</li>';
                 lbOverlay.classList.add('open');
 
-                // Image ping – never blocked by CORS
                 const img = new Image();
                 img.src = `${SCRIPT_URL}?action=write&name=${encodeURIComponent(name)}&score=${score}&t=${Date.now()}`;
 
-                // Wait a moment for the server to process, then fetch updated leaderboard
+                // After 2 seconds, read the leaderboard
                 setTimeout(() => {
                     fetchLeaderboard();
-                }, 1200);
+                }, 2000);
             }
 
+            // Read leaderboard using JSONP
             function fetchLeaderboard() {
                 lbList.innerHTML = '<li class="lb-loading">❄️ Loading global top 10...</li>';
 
-                // JSONP – no CORS issues
+                // Create a unique callback name
                 const callbackName = 'glacierCallback_' + Date.now();
                 window[callbackName] = function(entries) {
                     renderLeaderboard(entries);
+                    // Clean up
                     delete window[callbackName];
                     const scriptEl = document.getElementById('jsonpScript');
                     if (scriptEl) scriptEl.remove();
@@ -361,11 +353,12 @@
 
             function renderLeaderboard(entries) {
                 lbList.innerHTML = '';
-                if (!entries.length) {
+                if (!entries || entries.length === 0) {
                     lbList.innerHTML = '<li class="lb-empty">No scores yet. Be the first legend! ❄️</li>';
                     updateTopScorerDisplay(null);
                     return;
                 }
+                // Show #1 player in HUD
                 updateTopScorerDisplay(entries[0].name);
                 entries.forEach((entry, idx) => {
                     const li = document.createElement('li');
@@ -382,10 +375,12 @@
             function updateTopScorerDisplay(name) { topScorerDisplay.textContent = name || '---'; }
             function escapeHtml(str) { const div = document.createElement('div'); div.textContent = str; return div.innerHTML; }
 
+            // Overlay events
             recordsBtn.addEventListener('click', () => { lbOverlay.classList.add('open'); fetchLeaderboard(); });
             document.getElementById('lbCloseBtn').addEventListener('click', () => lbOverlay.classList.remove('open'));
             lbOverlay.addEventListener('click', (e) => { if (e.target === lbOverlay) lbOverlay.classList.remove('open'); });
 
+            // Keyboard shortcuts
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'r' || e.key === 'R') {
                     round = 1; totalScore = 0; gameOver = false; goldStreak = 0; roundResults = [];
@@ -395,6 +390,7 @@
                 if (e.key === 'Escape') lbOverlay.classList.remove('open');
             });
 
+            // Auto-refresh every 30 seconds
             setInterval(fetchLeaderboard, 30000);
             fetchLeaderboard();
         })();
